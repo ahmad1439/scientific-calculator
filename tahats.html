@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scientific Calculator</title>
+  <style>
+    :root{
+      --bg: #0b1020;
+      --card: rgba(255,255,255,0.06);
+      --muted: #a7b0c0;
+      --text: #e8ecf1;
+      --accent: #7c5cff;
+      --accent-2: #56e39f;
+      --danger: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --glass: backdrop-filter: blur(12px) saturate(125%);
+      --radius: 18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    [data-theme="light"]{
+      --bg: #eef2f7;
+      --card: rgba(255,255,255,0.75);
+      --muted: #52607a;
+      --text: #172033;
+      --accent: #5a46e8;
+      --accent-2: #0fb67a;
+      --danger: #d65353;
+      --shadow: 0 12px 26px rgba(39,58,92,.18);
+      --glass: backdrop-filter: blur(10px) saturate(140%);
+    }
+
+    * { box-sizing: border-box }
+    html, body{ height:100%; }
+    body{
+      margin:0; padding:24px; font-family: var(--sans);
+      background: radial-gradient(1200px 800px at 10% -10%, #1a1f36 0%, transparent 60%),
+                  radial-gradient(1200px 800px at 110% 10%, #291d4d 0%, transparent 60%),
+                  var(--bg);
+      color: var(--text);
+      display:grid; place-items:center;
+    }
+
+    .app{ width:min(980px, 100%); display:grid; grid-template-columns: 1.2fr .8fr; gap:22px; }
+    @media (max-width: 900px){ .app{ grid-template-columns: 1fr; } }
+
+    .calc{
+      border-radius: var(--radius); box-shadow: var(--shadow); background: var(--card); 
+      padding:18px; position:relative; border:1px solid rgba(255,255,255,.08); 
+      ${''/* glass effect */}
+      -webkit-backdrop-filter: blur(12px) saturate(125%); backdrop-filter: blur(12px) saturate(125%);
+    }
+
+    .topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    .brand{ display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.3px; }
+    .chip{ padding:4px 10px; border-radius:999px; background: linear-gradient(90deg,var(--accent),var(--accent-2)); color:white; font-size:12px; }
+
+    .toggles{ display:flex; gap:10px; align-items:center; }
+    .toggle, .btn{
+      border:1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.06); color: var(--text);
+      padding:8px 12px; border-radius: 12px; cursor:pointer; transition: .18s ease;
+      user-select:none; font-weight:600; font-size:13px;
+    }
+    .toggle[aria-pressed="true"], .btn.primary{ background: linear-gradient(90deg,var(--accent),var(--accent-2)); color:#fff; border-color:transparent; }
+    .toggle:hover, .btn:hover{ transform: translateY(-1px); }
+
+    .display{
+      margin-top:10px; margin-bottom:12px; background: rgba(0,0,0,.25); border-radius: 16px; 
+      border:1px solid rgba(255,255,255,.08); padding:14px; min-height:116px; position:relative;
+    }
+    .expr{ font-family: var(--mono); font-size: 14px; color: var(--muted); min-height: 20px; word-wrap:anywhere; }
+    .result{ font-family: var(--mono); font-size: 32px; font-weight:700; text-align:right; margin-top:6px; }
+    .mini{ position:absolute; left:14px; bottom:12px; display:flex; gap:12px; align-items:center; font-size:12px; color: var(--muted) }
+
+    .keys{ display:grid; grid-template-columns: repeat(6, 1fr); gap:10px; margin-top:12px; }
+    .key{
+      padding:14px 10px; border-radius: 14px; text-align:center; cursor:pointer; font-weight:700; 
+      border:1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.07);
+      transition:.15s ease; user-select:none; 
+    }
+    .key:hover{ transform: translateY(-1px) }
+    .key.op{ background: rgba(124,92,255,.14); border-color: rgba(124,92,255,.3); }
+    .key.eq{ background: linear-gradient(90deg,var(--accent),var(--accent-2)); color:#fff; border-color: transparent; }
+    .key.danger{ background: rgba(255,107,107,.15); border-color: rgba(255,107,107,.35); }
+    .key.w2{ grid-column: span 2; }
+
+    .aside{ border-radius: var(--radius); box-shadow: var(--shadow); background: var(--card); padding:18px; border:1px solid rgba(255,255,255,.08); -webkit-backdrop-filter: blur(12px) saturate(125%); backdrop-filter: blur(12px) saturate(125%); }
+    .aside h3{ margin:0 0 10px; }
+
+    .history{ display:flex; flex-direction:column; gap:10px; max-height: 460px; overflow:auto; padding-right:4px; }
+    .hitem{ background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px; cursor:pointer; }
+    .hitem .h-exp{ font-family: var(--mono); font-size: 12px; color: var(--muted) }
+    .hitem .h-res{ font-family: var(--mono); font-weight:700; font-size: 16px; text-align:right; }
+
+    .footer{ margin-top:12px; display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted) }
+    .link{ color: var(--accent-2); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="app" id="app" data-theme="dark">
+    <section class="calc" aria-label="Scientific calculator">
+      <div class="topbar">
+        <div class="brand">
+          <span class="chip">Pro</span>
+          <span>Scientific Calculator</span>
+        </div>
+        <div class="toggles">
+          <button id="degToggle" class="toggle" aria-pressed="true" title="Toggle Degrees/Radians">DEG</button>
+          <button id="themeToggle" class="toggle" aria-pressed="false" title="Toggle Light/Dark">☀︎</button>
+          <button id="clearHistory" class="toggle" title="Clear History">🗑 History</button>
+        </div>
+      </div>
+
+      <div class="display" role="group" aria-label="Display">
+        <div class="expr" id="expression"></div>
+        <div class="result" id="result">0</div>
+        <div class="mini">
+          <span id="angleMode">Angle: DEG</span>
+          <span>Memory: <strong id="memIndicator">0</strong></span>
+          <span>Ans: <strong id="ansIndicator">0</strong></span>
+        </div>
+      </div>
+
+      <div class="keys" id="keys">
+        <!-- Row 1 -->
+        <div class="key danger" data-action="clear">AC</div>
+        <div class="key danger" data-action="back">⌫</div>
+        <div class="key op" data-insert="(">(</div>
+        <div class="key op" data-insert=")">)</div>
+        <div class="key op" data-insert=",">,</div>
+        <div class="key op" data-insert="/">÷</div>
+
+        <!-- Row 2: memory -->
+        <div class="key" data-action="mc">MC</div>
+        <div class="key" data-action="mr">MR</div>
+        <div class="key" data-action="mplus">M+</div>
+        <div class="key" data-action="mminus">M-</div>
+        <div class="key op" data-insert="*">×</div>
+        <div class="key op" data-insert="^">x^y</div>
+
+        <!-- Row 3: functions -->
+        <div class="key" data-insert="sin(">sin</div>
+        <div class="key" data-insert="cos(">cos</div>
+        <div class="key" data-insert="tan(">tan</div>
+        <div class="key" data-insert="asin(">asin</div>
+        <div class="key" data-insert="acos(">acos</div>
+        <div class="key" data-insert="atan(">atan</div>
+
+        <!-- Row 4: more funcs -->
+        <div class="key" data-insert="ln(">ln</div>
+        <div class="key" data-insert="log(">log</div>
+        <div class="key" data-insert="abs(">abs</div>
+        <div class="key" data-insert="sqrt(">√</div>
+        <div class="key" data-insert="cbrt(">∛</div>
+        <div class="key op" data-insert="-">−</div>
+
+        <!-- Row 5: constants & x^2, x^3, ! -->
+        <div class="key" data-insert="pi">π</div>
+        <div class="key" data-insert="E">e</div>
+        <div class="key" data-insert="^2">x²</div>
+        <div class="key" data-insert="^3">x³</div>
+        <div class="key" data-insert="!">n!</div>
+        <div class="key op" data-insert="+">+</div>
+
+        <!-- Row 6: nCr / nPr / rand / exp / pow10 -->
+        <div class="key" data-insert="nCr(">nCr</div>
+        <div class="key" data-insert="nPr(">nPr</div>
+        <div class="key" data-insert="exp(">exp</div>
+        <div class="key" data-insert="pow10(">10^x</div>
+        <div class="key" data-action="ans">Ans</div>
+        <div class="key eq w2" data-action="equals">=</div>
+
+        <!-- Row 7: digits -->
+        <div class="key" data-insert="7">7</div>
+        <div class="key" data-insert="8">8</div>
+        <div class="key" data-insert="9">9</div>
+        <div class="key w2" data-insert=".">.</div>
+        <div class="key w2" data-insert="0">0</div>
+
+        <div class="key" data-insert="4">4</div>
+        <div class="key" data-insert="5">5</div>
+        <div class="key" data-insert="6">6</div>
+        <div class="key w2" data-insert="1">1</div>
+        <div class="key w2" data-insert="2">2</div>
+        <div class="key w2" data-insert="3">3</div>
+      </div>
+
+      <div class="footer">
+        <span>Keyboard: 0-9 · + - * / ^ · ( ) · Enter = evaluate · Backspace = delete</span>
+        <a class="link" href="#" id="copyExpr">Copy expr</a>
+      </div>
+    </section>
+
+    <aside class="aside" aria-label="History">
+      <h3>History</h3>
+      <div class="history" id="history"></div>
+    </aside>
+  </div>
+
+  <script>
+    // --- State ---
+    const exprEl = document.getElementById('expression');
+    const resEl  = document.getElementById('result');
+    const histEl = document.getElementById('history');
+    const memIndicator = document.getElementById('memIndicator');
+    const ansIndicator = document.getElementById('ansIndicator');
+    const angleLabel = document.getElementById('angleMode');
+
+    let expression = '';
+    let memory = 0;
+    let ans = 0;
+    let isDeg = true;
+
+    // --- UI helpers ---
+    function render(){
+      exprEl.textContent = expression || '\u00A0';
+      ansIndicator.textContent = formatNum(ans);
+      memIndicator.textContent = formatNum(memory);
+      angleLabel.textContent = `Angle: ${isDeg ? 'DEG' : 'RAD'}`;
+    }
+    function formatNum(v){
+      if (!isFinite(v)) return String(v);
+      const s = Math.abs(v) >= 1e10 || (Math.abs(v) > 0 && Math.abs(v) < 1e-6) ? v.toExponential(10) : v.toPrecision(12);
+      return (+s).toString();
+    }
+
+    // --- Math helpers ---
+    function toRad(x){ return x * Math.PI / 180; }
+    function toDeg(x){ return x * 180 / Math.PI; }
+    function fact(n){ n = Math.floor(n); if(n<0) return NaN; let r=1; for(let i=2;i<=n;i++) r*=i; return r; }
+    function nCr(n,r){ n=Math.floor(n); r=Math.floor(r); if(r<0||n<0||r>n) return NaN; return fact(n)/(fact(r)*fact(n-r)); }
+    function nPr(n,r){ n=Math.floor(n); r=Math.floor(r); if(r<0||n<0||r>n) return NaN; return fact(n)/fact(n-r); }
+    function pow10(x){ return Math.pow(10,x); }
+
+    // Angle-aware wrappers
+    function SIN(x){ return isDeg ? Math.sin(toRad(x)) : Math.sin(x); }
+    function COS(x){ return isDeg ? Math.cos(toRad(x)) : Math.cos(x); }
+    function TAN(x){ return isDeg ? Math.tan(toRad(x)) : Math.tan(x); }
+    function ASIN(x){ const v = Math.asin(x); return isDeg ? toDeg(v) : v; }
+    function ACOS(x){ const v = Math.acos(x); return isDeg ? toDeg(v) : v; }
+    function ATAN(x){ const v = Math.atan(x); return isDeg ? toDeg(v) : v; }
+
+    // Replace factorials like 5! or (2+3)! with fact(5) or fact(2+3)
+    function replaceFactorials(s){
+      while (/!/g.test(s)){
+        s = s.replace(/(\))!|((?:\d+\.?\d*)|(?:pi|E))!/g, (m, g1, g2, offset)=>{
+          if (g1){
+            // find matching '(' before this ')'
+            let i = offset-1, depth=0; 
+            for(; i>=0; i--){
+              if(s[i]===')') depth++; else if(s[i]==='('){ depth--; if(depth<0) break; }
+            }
+            const start = i>=0? i : 0;
+            const inner = s.slice(start, offset);
+            return `fact${inner}`; // fact( ... )
+          } else if (g2){
+            return `fact(${g2})`;
+          }
+          return m;
+        });
+        if (!/!/.test(s)) break;
+        // Prevent infinite loops
+        const before = s;
+        s = s.replace(/!+/g,'');
+        if (before===s) break;
+      }
+      return s;
+    }
+
+    function prepare(expr){
+      let s = expr
+        .replace(/\u00D7|×/g,'*')
+        .replace(/÷/g,'/')
+        .replace(/pi/g,'Math.PI')
+        .replace(/E/g,'Math.E')
+        .replace(/\^/g,'**')
+        .replace(/sqrt\(/g,'Math.sqrt(')
+        .replace(/cbrt\(/g,'Math.cbrt(')
+        .replace(/ln\(/g,'Math.log(')
+        .replace(/log\(/g,'Math.log10(')
+        .replace(/abs\(/g,'Math.abs(')
+        .replace(/exp\(/g,'Math.exp(')
+        .replace(/pow10\(/g,'pow10(')
+        // Angle-aware map
+        .replace(/asin\(/g,'ASIN(')
+        .replace(/acos\(/g,'ACOS(')
+        .replace(/atan\(/g,'ATAN(')
+        .replace(/(?<!a)sin\(/g,'SIN(')
+        .replace(/(?<!a)cos\(/g,'COS(')
+        .replace(/(?<!a)tan\(/g,'TAN(')
+      ;
+      s = replaceFactorials(s);
+      return s;
+    }
+
+    function evaluateExpr(){
+      if(!expression) return;
+      let work = expression;
+      // quick transforms for x^2 / x^3 suffix
+      work = work.replace(/\^2\b/g,'**2').replace(/\^3\b/g,'**3');
+      // Insert implicit closing parenthesis for common functions if user forgot (best effort)
+      try{
+        const prepared = prepare(work);
+        const result = Function('fact','nCr','nPr','pow10','SIN','COS','TAN','ASIN','ACOS','ATAN',`return (${prepared});`)(fact,nCr,nPr,pow10,SIN,COS,TAN,ASIN,ACOS,ATAN);
+        const value = typeof result === 'number' && isFinite(result) ? +result : result;
+        const pretty = formatNum(value);
+        resEl.textContent = pretty;
+        ans = value; render();
+        pushHistory(expression, pretty);
+      }catch(e){
+        resEl.textContent = 'Error';
+      }
+    }
+
+    // --- History ---
+    const history = [];
+    function pushHistory(exp, res){
+      history.unshift({exp, res});
+      if(history.length>50) history.pop();
+      drawHistory();
+    }
+    function drawHistory(){
+      histEl.innerHTML = history.map((h,i)=>`<div class="hitem" data-idx="${i}"><div class="h-exp">${h.exp}</div><div class="h-res">${h.res}</div></div>`).join('');
+    }
+
+    // --- Events ---
+    document.getElementById('keys').addEventListener('click', (e)=>{
+      const k = e.target.closest('.key'); if(!k) return;
+      const ins = k.getAttribute('data-insert');
+      const action = k.getAttribute('data-action');
+      if (ins){ expression += ins; render(); livePreview(); return; }
+      if (action){
+        if(action==='clear'){ expression=''; resEl.textContent='0'; render(); return; }
+        if(action==='back'){ expression = expression.slice(0,-1); render(); livePreview(); return; }
+        if(action==='equals'){ evaluateExpr(); return; }
+        if(action==='ans'){ expression += String(ans); render(); livePreview(); return; }
+        if(action==='mc'){ memory=0; render(); return; }
+        if(action==='mr'){ expression += String(memory); render(); livePreview(); return; }
+        if(action==='mplus'){ const v = Number(resEl.textContent); if(!isNaN(v)) memory += v; render(); return; }
+        if(action==='mminus'){ const v = Number(resEl.textContent); if(!isNaN(v)) memory -= v; render(); return; }
+      }
+    });
+
+    histEl.addEventListener('click', (e)=>{
+      const item = e.target.closest('.hitem'); if(!item) return;
+      const idx = +item.dataset.idx; const h = history[idx];
+      expression = h.exp; resEl.textContent = h.res; render();
+    });
+
+    // Theme + angle toggles
+    document.getElementById('themeToggle').addEventListener('click', (e)=>{
+      const app = document.getElementById('app');
+      const isLight = app.getAttribute('data-theme')==='light';
+      app.setAttribute('data-theme', isLight ? 'dark' : 'light');
+      e.currentTarget.setAttribute('aria-pressed', String(!isLight));
+    });
+    document.getElementById('degToggle').addEventListener('click', (e)=>{
+      isDeg = !isDeg; e.currentTarget.textContent = isDeg ? 'DEG' : 'RAD';
+      e.currentTarget.setAttribute('aria-pressed', String(isDeg)); render();
+      livePreview();
+    });
+
+    document.getElementById('clearHistory').addEventListener('click', ()=>{ history.length=0; drawHistory(); });
+    document.getElementById('copyExpr').addEventListener('click', (e)=>{
+      e.preventDefault(); navigator.clipboard.writeText(expression||'').then(()=>{
+        const a=e.currentTarget; const old=a.textContent; a.textContent='Copied!'; setTimeout(()=>a.textContent=old,1200);
+      });
+    });
+
+    // Keyboard input
+    window.addEventListener('keydown', (ev)=>{
+      const k = ev.key;
+      if(/^[0-9]$/.test(k) || '+-*/().,^'.includes(k)){
+        expression += (k==='^'?'^':k); render(); livePreview();
+      } else if(k==='Enter'){ evaluateExpr(); }
+      else if(k==='Backspace'){ expression = expression.slice(0,-1); render(); livePreview(); }
+      else if(k==='Escape'){ expression=''; render(); }
+    });
+
+    // Live preview result when typing
+    let previewTimer;
+    function livePreview(){
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(()=>{
+        try{
+          if(!expression){ resEl.textContent='0'; return; }
+          const prepared = prepare(expression.replace(/\^2\b/g,'**2').replace(/\^3\b/g,'**3'));
+          const value = Function('fact','nCr','nPr','pow10','SIN','COS','TAN','ASIN','ACOS','ATAN',`return (${prepared});`)(fact,nCr,nPr,pow10,SIN,COS,TAN,ASIN,ACOS,ATAN);
+          if (typeof value==='number' && isFinite(value)) resEl.textContent = formatNum(+value);
+        }catch{ /* ignore */ }
+      }, 120);
+    }
+
+    render();
+  </script>
+</body>
+</html>
